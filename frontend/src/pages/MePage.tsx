@@ -123,12 +123,23 @@ export default function MePage() {
       </div>
 
       <div className="section-head"><h2>계정 삭제</h2></div>
-      <div className="k-card">
-        <p className="fineprint fineprint--lead">
-          탈퇴하면 등록한 시험과 알림 설정이 사라집니다. 작성한 글·댓글은 남고 작성자만 가려집니다.
-        </p>
-        <button className="k-btn k-btn--danger" onClick={withdraw}>회원 탈퇴</button>
-      </div>
+      {/* 매니저에게는 탈퇴 버튼을 그리지 않는다(2026-12-07). 운영자 계정이 실수 한 번에 사라지면
+          운영 화면에 들어갈 길이 없어지고, 운영에서는 DB 에 손으로 다시 넣어야 돌아온다.
+          서버도 거절한다 — 여기는 눌러 봐야 안 되는 버튼을 보여 주지 않으려는 것이다. */}
+      {me.role === 'ADMIN' ? (
+        <div className="k-card">
+          <p className="fineprint fineprint--lead">
+            매니저 계정은 탈퇴할 수 없습니다. 계정을 없애야 하면 서버 담당자에게 요청하세요.
+          </p>
+        </div>
+      ) : (
+        <div className="k-card">
+          <p className="fineprint fineprint--lead">
+            탈퇴하면 등록한 시험과 알림 설정이 사라집니다. 작성한 글·댓글은 남고 작성자만 가려집니다.
+          </p>
+          <button className="k-btn k-btn--danger" onClick={withdraw}>회원 탈퇴</button>
+        </div>
+      )}
     </>
   );
 }

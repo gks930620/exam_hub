@@ -42,7 +42,10 @@ import java.util.regex.Pattern;
  * 버릴 때는 로그를 남겨 무엇을 놓쳤는지 알 수 있게 한다.
  */
 @Component
-@ConditionalOnProperty(name = "scrape.enabled", havingValue = "true")
+// ⚠️ 기본으로 꺼 둔다(2026-11-27). cq.or.kr 의 robots.txt 가 "User-Agent: * / Disallow: /" — 전체 차단으로
+// 바뀌어 있었는데 우리는 매일 읽고 있었다(Kdata 때와 같은 일이다 — DataqScheduleSource 참고).
+// 파서는 멀쩡해서 지우지 않는다. 허락을 받으면 scrape.kca.enabled=true 로 되살린다.
+@ConditionalOnProperty(name = "scrape.kca.enabled", havingValue = "true")
 public class KcaScheduleSource extends AbstractHtmlScheduleSource {
 
     static final String URL = "https://www.cq.or.kr/qh_quagm03_001.do";

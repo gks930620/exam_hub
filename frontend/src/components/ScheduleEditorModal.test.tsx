@@ -49,6 +49,27 @@ describe('ScheduleEditorModal', () => {
     expect(screen.queryByText('PENDING_REVIEW')).toBeNull();
   });
 
+  /**
+   * 회차를 취소했는데 위에 "저장했습니다. 알림 예약도 다시 만들었습니다."가 그대로 남아 있었다
+   * (2026-12-07 브라우저로 확인). 방금 한 일은 취소인데 화면은 저장했다고 말한다 — 한 일을 말해야 한다.
+   */
+  it('회차를 취소하면 "저장했습니다"가 아니라 취소했다고 말한다', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(examApi, 'adminUpsertSchedule').mockResolvedValue(row());
+    vi.spyOn(examApi, 'adminCancelSchedule').mockResolvedValue(undefined as never);
+    renderModal();
+    await screen.findByLabelText('연도');
+
+    fireEvent.change(screen.getByLabelText('시험일'), { target: { value: '2026-03-12' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText(/저장했습니다/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '취소' }));
+
+    expect(await screen.findByText(/취소 처리했습니다/)).toBeTruthy();
+    expect(screen.queryByText(/저장했습니다/)).toBeNull();
+  });
+
   it('건드리지 않았으면 묻지 않고 닫힌다', async () => {
     const confirm = vi.spyOn(window, 'confirm');
     const { onClose } = renderModal();

@@ -56,8 +56,17 @@ describe('SearchPage', () => {
       me: null, loading: false,
       login: vi.fn(), loginWithToken: vi.fn(), logout: vi.fn(), refresh: vi.fn(),
     });
+    // 다가오는 시험 칸은 기본으로 비워 둔다 — 그 칸을 보는 테스트만 채운다
+    vi.spyOn(examApi, 'upcoming').mockResolvedValue({ items: [] });
+    // 분류 칩은 접두어로 묶인다 — 묶음 칩(국가기술자격)과 단독 칩(금융)을 둘 다 가진 픽스처여야
+    // 두 동작(묶음 = 세부 전부 / 단독 = 그것 하나)을 같은 화면에서 시험할 수 있다.
     vi.spyOn(examApi, 'categories').mockResolvedValue({
-      items: [{ name: '국가기술자격-정보통신', count: 23 }, { name: '어학-영어', count: 13 }],
+      items: [
+        { name: '국가기술자격-건설', count: 105 },
+        { name: '국가기술자격-정보통신', count: 23 },
+        { name: '금융', count: 22 },
+        { name: '어학-영어', count: 13 },
+      ],
     });
   });
 
@@ -72,7 +81,7 @@ describe('SearchPage', () => {
     expect(screen.getByText('전기기사')).toBeInTheDocument();
     expect(screen.getByText('480개')).toBeInTheDocument();
     // 한 쪽 48개 — 24개씩 35번 "더 보기"를 누르던 것을 번호 페이징으로 바꿨다
-    expect(examApi.browse).toHaveBeenCalledWith({ query: undefined, category: undefined, state: undefined, page: 0, size: 48 });
+    expect(examApi.browse).toHaveBeenCalledWith({ query: undefined, categories: [], state: undefined, page: 0, size: 48 });
   });
 
   it('일정이 없는 시험은 "일정 미정"으로 표시된다', async () => {
@@ -93,14 +102,235 @@ describe('SearchPage', () => {
     expect(screen.queryByText('일정 미정')).not.toBeInTheDocument();
   });
 
-  /** 분류 38개를 칩으로 늘어놓으면 5줄이라 드롭다운으로 바꿨다(2026-09-02). 개수는 옵션에 붙는다. */
-  it('분류를 개수와 함께 드롭다운으로 보여준다', async () => {
-    vi.spyOn(examApi, 'browse').mockResolvedValue(page([item()]));
+  // ── 다가오는 시험 칸 (2026-11-27) ───────────────────────────
+  //
+  // 사용자 결정: 목록의 기본 순서는 날짜순이 아니라 인기순·가나다순으로 돌리고,
+  // "날짜가 가까워지는 시험은 따로 공간을 마련해서 검색보다 먼저 보여 준다."
 
-    renderAt();
+  describe('다가오는 시험', () => {
+    const soon = [
+      item({ id: 11, name: 'KBS한국어능력시험', slug: 'KBS한국어능력시험', scheduleState: 'UPCOMING',
+        nextBadge: 'REG_OPEN', nextLabel: '94회 접수 마감', nextAt: '2026-12-04T18:00', nextDday: 7 }),
+      item({ id: 12, name: '매경TEST', slug: '매경TEST', scheduleState: 'UPCOMING',
+        nextBadge: 'EXAM_UPCOMING', nextLabel: '118회 시험', nextAt: '2026-12-05T00:00', nextDday: 8 }),
+    ];
 
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: '어학-영어 (13)' })).toBeInTheDocument();
+    beforeEach(() => {
+      vi.spyOn(examApi, 'browse').mockResolvedValue(page([item()]));
+    });
+
+    it('검색창보다 먼저 보여 준다', async () => {
+      vi.spyOn(examApi, 'upcoming').mockResolvedValue({ items: soon });
+      renderAt();
+
+      const region = await screen.findByRole('region', { name: '다가오는 시험' });
+      expect(region.textContent).toContain('KBS한국어능력시험');
+      expect(region.textContent).toContain('매경TEST');
+      // 문서 순서로 검색창보다 앞이다
+      const search = screen.getByLabelText('시험명 검색');
+      expect(region.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('카드를 누르면 그 시험 상세로 간다', async () => {
+      vi.spyOn(examApi, 'upcoming').mockResolvedValue({ items: soon });
+      renderAt();
+
+      const region = await screen.findByRole('region', { name: '다가오는 시험' });
+      const link = region.querySelector('a[href*="/cert/by-slug/"]');
+      expect(link?.getAttribute('href')).toBe(`/cert/by-slug/${encodeURIComponent('KBS한국어능력시험')}`);
+    });
+
+    /**
+     * 처음엔 좁히는 중에 이 칸을 감췄다. 브라우저로 보니 검색창에 첫 글자를 치는 순간 칸이 사라지면서
+     * <b>치고 있던 검색창이 위로 튀어 올랐다</b>(2026-12-07). 누른 칩도 손가락 밑에서 달아났다.
+     * 자리가 흔들리는 것이 위에 여섯 장이 더 보이는 것보다 훨씬 나쁘다 — 늘 같은 자리에 둔다.
+     */
+    it('검색하거나 좁혀도 자리를 지킨다 — 치는 중에 검색창이 튀지 않는다', async () => {
+      vi.spyOn(examApi, 'upcoming').mockResolvedValue({ items: soon });
+      renderAt('/?q=토익&state=OPEN&page=2');
+
+      expect(await screen.findByRole('region', { name: '다가오는 시험' })).toBeInTheDocument();
+    });
+
+    /** "분류 4개 47개" 처럼 숫자 두 개가 붙어 읽혔다 — 무엇의 개수인지 말을 붙인다. */
+    it('분류를 여럿 고르면 머리글이 "분류 N개 선택"이라고 말한다', async () => {
+      renderAt('/?cat=금융&cat=어학-영어');
+
+      expect(await screen.findByRole('heading', { name: /분류 2개 선택/ })).toBeInTheDocument();
+    });
+
+    it('다가오는 시험이 없으면 빈 칸을 만들지 않는다', async () => {
+      vi.spyOn(examApi, 'upcoming').mockResolvedValue({ items: [] });
+      renderAt();
+
+      await screen.findByText('정보처리기사');
+      expect(screen.queryByRole('region', { name: '다가오는 시험' })).toBeNull();
+    });
+
+    /** 이 칸이 죽어도 목록과 검색은 살아 있어야 한다 — 덤으로 보여 주는 것이 본체를 막으면 안 된다. */
+    it('불러오지 못해도 목록은 나온다', async () => {
+      vi.spyOn(examApi, 'upcoming').mockRejectedValue(new Error('500'));
+      renderAt();
+
+      expect(await screen.findByText('정보처리기사')).toBeTruthy();
+      expect(screen.queryByRole('region', { name: '다가오는 시험' })).toBeNull();
+    });
+  });
+
+  // ── 카드의 한 줄 설명 (2026-11-27) ──────────────────────────
+  //
+  // 사용자 지적: "이름이 비슷한 시험이 있어서 잘못 응시할 수도 있잖아."
+  // 분류·시행처·등급이 모두 같아 카드로는 구별이 안 되는 쌍이 실제로 9개 있다
+  // (차량기술사/철도차량기술사, 위생사/치과위생사 …, 2026-11-27 실측).
+
+  describe('카드 설명', () => {
+    it('무슨 시험인지 한 줄로 알려준다', async () => {
+      vi.spyOn(examApi, 'browse').mockResolvedValue(page([
+        item({ summary: '대학의 기계공학, 금속공학 등 관련학과' }),
+      ]));
+
+      renderAt();
+
+      expect(await screen.findByText('대학의 기계공학, 금속공학 등 관련학과')).toBeInTheDocument();
+    });
+
+    /** 등급이 섞이면 "전기기사" 를 찾다가 "전기산업기사" 에 접수한다 — 등급은 카드에 보여야 한다. */
+    it('등급(기사·산업기사·기능사)을 카드에 적는다', async () => {
+      vi.spyOn(examApi, 'browse').mockResolvedValue(page([
+        item({ series: 'INDUSTRIAL', seriesLabel: '산업기사' }),
+      ]));
+
+      renderAt();
+
+      await screen.findByText('정보처리기사');
+      expect(screen.getByText(/산업기사/)).toBeInTheDocument();
+    });
+
+    /** 등급이 '기타'인 시험(어학·공무원 등)에 "기타"라고 적으면 아무 말도 안 한 것이다. */
+    it('등급이 기타면 적지 않는다', async () => {
+      vi.spyOn(examApi, 'browse').mockResolvedValue(page([
+        item({ name: '토익', series: 'ETC', seriesLabel: '기타', category: '어학-영어', agency: 'YBM' }),
+      ]));
+
+      renderAt();
+
+      await screen.findByText('토익');
+      expect(screen.queryByText(/기타/)).toBeNull();
+    });
+
+    it('설명이 없으면 그 줄을 만들지 않는다 — 지어내지 않는다', async () => {
+      vi.spyOn(examApi, 'browse').mockResolvedValue(page([item({ summary: null })]));
+
+      renderAt();
+
+      await screen.findByText('정보처리기사');
+      expect(document.querySelector('.exam-summary')).toBeNull();
+    });
+  });
+
+  // ── 분류 필터 (복수 선택 칩) ────────────────────────────────
+  //
+  // 2026-11-27 사용자 요청으로 드롭다운(하나만)에서 칩(여럿)으로 바뀌었다.
+  // 드롭다운으로 둔 이유는 "분류 35개를 늘어놓으면 5줄"이어서였는데, 복수 선택은
+  // 드롭다운이 할 수 없는 일이다. 대신 높이는 **접두어로 묶어** 줄인다 —
+  // 1줄은 묶음(국가기술자격·어학·금융…), 세부는 고른 묶음 아래에만 펼친다.
+
+  describe('분류 칩', () => {
+    beforeEach(() => {
+      vi.spyOn(examApi, 'browse').mockResolvedValue(page([item()]));
+    });
+
+    it('묶음 칩으로 보여준다 — 묶음은 접두어, 세부가 하나뿐이면 그 이름 그대로', async () => {
+      renderAt();
+
+      // 접두어가 같은 둘(건설·정보통신)은 '국가기술자격' 하나로 묶인다
+      expect(await screen.findByRole('button', { name: '국가기술자격' })).toBeInTheDocument();
+      // 세부가 하나뿐인 묶음은 묶었다는 말이 무의미하다 — 이름을 그대로 쓴다
+      expect(screen.getByRole('button', { name: '어학-영어' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '금융' })).toBeInTheDocument();
+      // 세부는 아직 안 펼쳐진다 — 고르기 전에는 1줄이어야 한다
+      expect(screen.queryByRole('button', { name: '국가기술자격-건설' })).toBeNull();
+    });
+
+    it('칩 둘을 누르면 둘 다 걸린다 — 합집합(또는)이다', async () => {
+      renderAt();
+      fireEvent.click(await screen.findByRole('button', { name: '금융' }));
+      await waitFor(() => expect(paramsOf().getAll('cat')).toEqual(['금융']));
+
+      fireEvent.click(screen.getByRole('button', { name: '어학-영어' }));
+
+      await waitFor(() => expect(paramsOf().getAll('cat')).toEqual(['금융', '어학-영어']));
+      expect(examApi.browse).toHaveBeenLastCalledWith(
+        expect.objectContaining({ categories: ['금융', '어학-영어'] }));
+    });
+
+    it('같은 칩을 다시 누르면 풀린다 — 끄는 법을 따로 배우지 않아도 된다', async () => {
+      renderAt('/?cat=금융');
+      const chip = await screen.findByRole('button', { name: '금융' });
+      await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));
+
+      fireEvent.click(chip);
+
+      await waitFor(() => expect(paramsOf().getAll('cat')).toEqual([]));
+      expect(examApi.browse).toHaveBeenLastCalledWith(expect.objectContaining({ categories: [] }));
+    });
+
+    it('묶음을 누르면 세부가 전부 걸리고, 그 아래로 세부 칩이 펼쳐진다', async () => {
+      renderAt();
+      fireEvent.click(await screen.findByRole('button', { name: '국가기술자격' }));
+
+      await waitFor(() => expect(paramsOf().getAll('cat'))
+        .toEqual(['국가기술자격-건설', '국가기술자격-정보통신']));
+      // 펼쳐진 세부 칩으로 다시 좁힐 수 있다
+      const leaf = await screen.findByRole('button', { name: '국가기술자격-건설' });
+      fireEvent.click(leaf);
+      await waitFor(() => expect(paramsOf().getAll('cat')).toEqual(['국가기술자격-정보통신']));
+    });
+
+    it('묶음 일부만 걸려 있으면 묶음 칩은 "눌림"이 아니다 — 거짓말하지 않는다', async () => {
+      renderAt('/?cat=국가기술자격-건설');
+
+      const group = await screen.findByRole('button', { name: '국가기술자격' });
+      await waitFor(() => expect(group.getAttribute('aria-pressed')).toBe('false'));
+      expect(group.dataset.partial).toBe('true');
+      // 일부라도 걸렸으면 세부는 펼쳐져 있어야 한다 — 무엇이 걸렸는지 보여야 한다
+      expect(screen.getByRole('button', { name: '국가기술자격-건설' })).toBeInTheDocument();
+    });
+
+    it('주소의 cat 이 여럿이면 그 분류들로 찾고, 칩도 눌린 채로 시작한다', async () => {
+      renderAt('/?cat=금융&cat=어학-영어');
+
+      await waitFor(() => expect(examApi.browse).toHaveBeenCalledWith(
+        expect.objectContaining({ categories: ['금융', '어학-영어'] })));
+      expect((await screen.findByRole('button', { name: '금융' })).getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getByRole('button', { name: '어학-영어' }).getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('"전체 분류"를 누르면 모두 풀린다', async () => {
+      renderAt('/?cat=금융&cat=어학-영어');
+
+      fireEvent.click(await screen.findByRole('button', { name: '전체 분류' }));
+
+      await waitFor(() => expect(paramsOf().getAll('cat')).toEqual([]));
+    });
+
+    it('분류를 바꾸면 첫 쪽으로 돌아간다 — 3쪽에 머물면 빈 화면을 본다', async () => {
+      renderAt('/?page=4');
+      await waitFor(() => expect(examApi.browse).toHaveBeenCalledWith(expect.objectContaining({ page: 3 })));
+
+      fireEvent.click(await screen.findByRole('button', { name: '금융' }));
+
+      await waitFor(() => expect(paramsOf().get('page')).toBeNull());
+    });
+
+    /** 분류 조회가 죽으면 칩을 그릴 재료가 없다 — 그래도 목록과 검색은 살아 있어야 한다. */
+    it('분류를 못 불러와도 목록은 나온다', async () => {
+      vi.spyOn(examApi, 'categories').mockRejectedValue(new Error('500'));
+
+      renderAt();
+
+      expect(await screen.findByText(/분류를 불러오지 못했습니다/)).toBeTruthy();
+      expect(screen.getByText('정보처리기사')).toBeTruthy();
     });
   });
 
@@ -190,9 +420,11 @@ describe('SearchPage', () => {
 
     renderAt('/?q=토익&cat=어학-영어&page=3');
 
-    await waitFor(() => expect(examApi.browse).toHaveBeenCalledWith({ query: '토익', category: '어학-영어', page: 2, size: 48 }));
+    // cat 이 하나뿐인 옛 링크도 그대로 열린다 — 칩으로 바꾸면서 주소 규칙을 깨지 않았다
+    await waitFor(() => expect(examApi.browse).toHaveBeenCalledWith({ query: '토익', categories: ['어학-영어'], page: 2, size: 48 }));
     expect((screen.getByLabelText('시험명 검색') as HTMLInputElement).value).toBe('토익');
-    await waitFor(() => expect((screen.getByLabelText('분류') as HTMLSelectElement).value).toBe('어학-영어'));
+    const chip = await screen.findByRole('button', { name: '어학-영어' });
+    await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));
   });
 
   it('검색어를 치면 URL 에 q 가 붙고 첫 쪽부터 다시 찾는다', async () => {
@@ -205,7 +437,7 @@ describe('SearchPage', () => {
 
     await waitFor(() => expect(paramsOf().get('q')).toBe('토익'));
     expect(paramsOf().get('page')).toBeNull();
-    await waitFor(() => expect(examApi.browse).toHaveBeenCalledWith({ query: '토익', category: undefined, page: 0, size: 48 }));
+    await waitFor(() => expect(examApi.browse).toHaveBeenCalledWith({ query: '토익', categories: [], page: 0, size: 48 }));
   });
 
   it('쪽을 바꾸면 URL 에 page 가 붙고 그 쪽을 찾는다 — "더 보기"는 없다', async () => {
@@ -231,9 +463,7 @@ describe('SearchPage', () => {
 
     renderAt();
     await waitFor(() => expect(browse).toHaveBeenCalledTimes(1));
-    await screen.findByRole('option', { name: '어학-영어 (13)' });
-
-    fireEvent.change(screen.getByLabelText('분류'), { target: { value: '어학-영어' } });
+    fireEvent.click(await screen.findByRole('button', { name: '어학-영어' }));
     expect(await screen.findByText('전기기사')).toBeTruthy();
 
     await act(async () => {
@@ -268,16 +498,6 @@ describe('SearchPage', () => {
     expect(h1).toContain('시험 일정, 접수 마감을 놓치지 않게');
   });
 
-  /** 분류 조회가 죽어도 목록은 나온다 — 대신 왜 드롭다운이 비었는지는 말해 준다. */
-  it('분류를 못 불러오면 드롭다운 옆에 알린다', async () => {
-    vi.spyOn(examApi, 'categories').mockRejectedValue(new Error('500'));
-    vi.spyOn(examApi, 'browse').mockResolvedValue(page([item()]));
-
-    renderAt();
-
-    expect(await screen.findByText(/분류를 불러오지 못했습니다/)).toBeTruthy();
-    expect(screen.getByText('정보처리기사')).toBeTruthy();
-  });
 
   /**
    * 이 서비스의 약속은 "접수 마감을 놓치지 않게"인데, 2026-09-22 실측으로 232종이 접수 중이고

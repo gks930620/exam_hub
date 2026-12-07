@@ -15,7 +15,8 @@ import type { DetailResponse, MeResponse, ScheduleDto } from '../api/types';
 function detail(over: Partial<DetailResponse> = {}): DetailResponse {
   return {
     id: 2, name: '전기기사', category: '국가기술자격-전기전자', agency: '한국산업인력공단',
-    sourceUrl: null, collectedAt: null, favorited: false, rolling: false,
+    sourceUrl: null, officialUrl: null, officialSite: null, officialHint: null, summary: null,
+    collectedAt: null, favorited: false, rolling: false,
     nextEvent: null, splitsByExamType: true, examInfo: null,
     hiddenReason: null, supersededBy: null, schedules: [],
     ...over,
@@ -168,8 +169,72 @@ describe('DetailPage — 문구와 회차 표', () => {
     }));
     renderDetail();
 
-    expect(await screen.findByText(/수집 2026-09-01 05:00/)).toBeTruthy();
+    // 문구는 2026-11-27 에 "수집 …" 에서 "… 에 받아 온 값입니다" 로 바뀌었다(작은 글씨의 역할이
+    // '출처'에서 '수집 기록'으로 옮겨가면서). 이 테스트가 지키는 것은 문구가 아니라
+    // <b>시각을 사람이 읽는 꼴로 쓴다</b>는 것이다 — ISO 그대로 내보내면 안 된다.
+    expect(await screen.findByText(/2026-09-01 05:00 에 받아 온 값/)).toBeTruthy();
     expect(document.body.textContent).not.toContain('T05:00');
+  });
+
+  // ── 원본 확인 (2026-11-27) ───────────────────────────────
+  //
+  // 사용자 지적: "api 로 얻은 데이터도 실제 시험주관 사이트 가서 원본 시험정보를 얻을 수 있어야 해."
+  // 그전에는 화면 맨 밑 작은 글씨에 수집 주소를 적어 둔 것이 전부였고, 큐넷 일정은 그 값이
+  // 홈페이지 뿌리라 눌러도 자기 시험을 처음부터 다시 찾아야 했다.
+
+  it('시행처의 그 시험 페이지로 가는 버튼이 눈에 띄는 자리에 있다', async () => {
+    vi.spyOn(examApi, 'detail').mockResolvedValue(detail({
+      officialUrl: 'https://www.q-net.or.kr/crf005.do?id=crf00503&jmCd=1320',
+      officialSite: '큐넷(한국산업인력공단)',
+    }));
+    renderDetail();
+
+    const link = await screen.findByRole('link', { name: /큐넷\(한국산업인력공단\).*원본 확인|원본 확인/ });
+    expect(link.getAttribute('href')).toBe('https://www.q-net.or.kr/crf005.do?id=crf00503&jmCd=1320');
+    // 새 창으로 — 보던 자리를 잃지 않는다
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toContain('noreferrer');
+    // 작은 글씨(fineprint)가 아니라 눌리는 버튼이어야 한다
+    expect(link.className).toContain('k-btn');
+  });
+
+  it('주소가 아니라 시행처 이름을 보여준다 — 주소만 보고는 누를지 판단이 안 된다', async () => {
+    vi.spyOn(examApi, 'detail').mockResolvedValue(detail({
+      officialUrl: 'https://www.cq.or.kr/qh_quagm03_001.do',
+      officialSite: '한국방송통신전파진흥원(KCA)',
+    }));
+    renderDetail();
+
+    expect(await screen.findByText(/한국방송통신전파진흥원\(KCA\)/)).toBeTruthy();
+    expect(document.body.textContent).not.toContain('qh_quagm03_001.do');
+  });
+
+  it('목록으로 보낼 때는 거기서 뭘 해야 하는지 같이 말한다', async () => {
+    vi.spyOn(examApi, 'detail').mockResolvedValue(detail({
+      officialUrl: 'https://www.q-net.or.kr/crf005.do?id=crf00502',
+      officialSite: '큐넷(한국산업인력공단)',
+      officialHint: '목록에서 시험 이름을 누르면 그 시험의 사이트로 갑니다',
+    }));
+    renderDetail();
+
+    expect(await screen.findByText(/목록에서 시험 이름을 누르면/)).toBeTruthy();
+  });
+
+  it('붙일 출처가 없으면 버튼을 만들지 않는다 — 빈 버튼이 더 나쁘다', async () => {
+    vi.spyOn(examApi, 'detail').mockResolvedValue(detail({ officialUrl: null }));
+    renderDetail();
+
+    await screen.findByText('전기기사');
+    expect(screen.queryByRole('link', { name: /원본 확인/ })).toBeNull();
+  });
+
+  it('무슨 시험인지 한 줄 설명을 보여준다', async () => {
+    vi.spyOn(examApi, 'detail').mockResolvedValue(detail({
+      summary: '대학의 전기공학, 전기제어공학 등 관련학과',
+    }));
+    renderDetail();
+
+    expect(await screen.findByText('대학의 전기공학, 전기제어공학 등 관련학과')).toBeTruthy();
   });
 
   /** 390px 에서 표가 화면 밖으로 나갔다 — 표는 가로 스크롤 래퍼 안에만 둔다. */
@@ -243,32 +308,103 @@ describe('DetailPage — 문구와 회차 표', () => {
       .toContain(encodeURIComponent("SQLD SQL 개발자"));
   });
 
-  /**
-   * 히어로가 카드와 다른 말을 했다 — 시험 진행 중인데 `2026-11-28 00:00` 이라 적혀
-   * "그날 시험"으로 읽혔다(실제 기간 11/14~11/28). 규약은 `eventAtLabel` 한 곳에 있다.
-   * 2026-11-14 실측으로 EXAM_ONGOING 174종 + RESULT_PENDING 177종 = 351종이 걸려 있었다.
-   */
-  it("시험 진행 중이면 히어로가 '~ 종료일' 로 쓴다 — 뜻 없는 00:00 을 찍지 않는다", async () => {
-    vi.spyOn(examApi, "detail").mockResolvedValue(detail({
-      nextEvent: { type: "EXAM", badge: "EXAM_ONGOING", label: "시험 진행 중", dday: 0, at: "2026-11-28T00:00:00" },
-    }));
-    mockAuth(null);
-    renderDetail();
+  // ── D-day 띠를 걷어냈다 (2026-11-27 사용자 결정) ─────────────
+  //
+  // "최신 시험 정보는 표에 다 있어야 한다. 띠는 불필요하고, 그 자리에는 시험 설명이 있어야 한다."
+  // 같은 날짜가 띠와 표에 두 번 나왔고, 띠만 보면 그 회차의 접수·시험·발표를 한꺼번에 볼 수 없었다.
+  // (시각 표기 규약 `eventAtLabel` 은 카드가 계속 쓴다 — 그쪽 테스트가 지킨다)
 
-    await screen.findByText("시험 진행 중");
-    expect(screen.getByText("~ 2026-11-28")).toBeTruthy();
-    expect(screen.queryByText(/00:00/)).toBeNull();
-  });
-
-  it("합격 발표 예정이면 날짜만 쓴다 — 시행처가 시각을 안 준다", async () => {
+  it("D-day 띠를 그리지 않는다 — 날짜는 표 한 곳에만 있다", async () => {
     vi.spyOn(examApi, "detail").mockResolvedValue(detail({
+      schedules: [sched()],
       nextEvent: { type: "RESULT", badge: "RESULT_PENDING", label: "합격자 발표", dday: 27, at: "2026-12-11T00:00:00" },
     }));
     mockAuth(null);
     renderDetail();
 
-    await screen.findByText("합격자 발표");
-    expect(screen.getByText("2026-12-11")).toBeTruthy();
-    expect(screen.queryByText(/00:00/)).toBeNull();
+    await screen.findByText("전기기사");
+    expect(document.querySelector(".hero-dday")).toBeNull();
+    expect(screen.queryByText("합격자 발표")).toBeNull();
+    // 표는 그대로 있다
+    expect(document.querySelector("table.data-table")).toBeTruthy();
+  });
+
+  it("그 자리에 시험 설명이 온다", async () => {
+    vi.spyOn(examApi, "detail").mockResolvedValue(detail({
+      summary: "대학의 전기공학, 전기제어공학 등 관련학과",
+    }));
+    mockAuth(null);
+    renderDetail();
+
+    const about = await screen.findByRole("region", { name: "시험 소개" });
+    expect(about.textContent).toContain("대학의 전기공학, 전기제어공학 등 관련학과");
+    // 띠(k-hero)가 아니다 — 머리글과 일정표 사이의 평범한 칸이다(사용자 지적: 디자인으로 띠에 넣으라는 게 아니었다)
+    expect(about.className).not.toContain("k-hero");
+  });
+
+  it("설명이 없으면 빈 띠를 만들지 않는다 — 지어내지 않는다", async () => {
+    vi.spyOn(examApi, "detail").mockResolvedValue(detail({ summary: null }));
+    mockAuth(null);
+    renderDetail();
+
+    await screen.findByText("전기기사");
+    expect(screen.queryByRole("region", { name: "시험 소개" })).toBeNull();
+  });
+
+  // ── 브라우저로 직접 보고 고친 것 (2026-12-07) ──────────────────
+  // 테스트는 다 통과하고 있었는데 화면을 열어 보니 어긋나 있던 것들이다.
+
+  const info = {
+    feeWritten: 19400, feePractical: 22600, feeRaw: null,
+    subjects: '- 필기 1. 소프트웨어설계 - 실기 : 정보처리 실무',
+    examMethod: null, passStandard: null, relatedMajor: null,
+    acquisitionRaw: null, trendRaw: null, collectedAt: '2026-11-27T20:03',
+  };
+
+  /** "연간 일정" 제목 바로 아래에 시험 정보가 끼어 있어서, 제목과 일정표가 한 화면 떨어져 있었다. */
+  it("시험 정보는 '연간 일정' 제목보다 앞에 온다 — 제목과 표 사이에 끼지 않는다", async () => {
+    vi.spyOn(examApi, "detail").mockResolvedValue(detail({ schedules: [sched()], examInfo: info as never }));
+    mockAuth(null);
+    renderDetail();
+
+    await screen.findByText("전기기사");
+    const heads = Array.from(document.querySelectorAll("h2")).map((h) => h.textContent ?? "");
+    const iInfo = heads.findIndex((t) => t.includes("시험 정보"));
+    const iSchedule = heads.findIndex((t) => t.includes("연간 일정"));
+    expect(iInfo).toBeGreaterThanOrEqual(0);
+    expect(iInfo).toBeLessThan(iSchedule);
+  });
+
+  /** 예전에는 회차가 있어야만 시험 정보가 보였다 — 일정이 없는 시험일수록 그 정보가 더 필요하다. */
+  it("일정이 없어도 시험 정보는 보여 준다", async () => {
+    vi.spyOn(examApi, "detail").mockResolvedValue(detail({ schedules: [], examInfo: info as never }));
+    mockAuth(null);
+    renderDetail();
+
+    await screen.findByText("전기기사");
+    expect(screen.getByText(/19,400원/)).toBeTruthy();
+  });
+
+  /** 소개가 시험과목에서 온 것이면 바로 아래 표에 같은 과목이 또 나온다 — 같은 말을 두 번 하지 않는다. */
+  it("소개가 시험과목이고 아래 표에 과목이 있으면 소개 칸을 겹쳐 그리지 않는다", async () => {
+    vi.spyOn(examApi, "detail").mockResolvedValue(detail({
+      summary: "시험과목 — 필기 1. 소프트웨어설계 / 실기 : 정보처리 실무", examInfo: info as never,
+    }));
+    mockAuth(null);
+    renderDetail();
+
+    await screen.findByText("전기기사");
+    expect(screen.queryByRole("region", { name: "시험 소개" })).toBeNull();
+  });
+
+  /** 추정 날짜는 서버가 아예 안 보낸다(보류). 화면도 "추정치입니다" 경고를 더는 그리지 않는다. */
+  it("추정치 경고를 그리지 않는다", async () => {
+    vi.spyOn(examApi, "detail").mockResolvedValue(detail({ schedules: [sched()] }));
+    mockAuth(null);
+    renderDetail();
+
+    await screen.findByText("전기기사");
+    expect(screen.queryByText(/추정치/)).toBeNull();
+    expect(screen.queryByText("시행처 확인 필요")).toBeNull();
   });
 });

@@ -379,6 +379,9 @@ class ManagerApiIntegrationTest extends ApiIntegrationTestSupport {
         JsonNode target = objectMapper.readTree(first.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("items").get(0);
         long certId = target.path("certificateId").asLong();
         String name = target.path("certificateName").asText();
+        // 이미 있던 회차 수 — 0 이라고 가정하지 않는다. 추정 날짜를 보류로 내린 뒤로(2026-11-27)
+        // 첫 일정 입력 대상에도 보류된 추정 회차가 남아 있을 수 있다(매니저에게는 참고용으로 보인다)
+        int before = target.path("scheduleCount").asInt();
 
         // 날짜 없이 연도·회차·구분만 있는 행 — 수기 입력 API 는 이제 이런 행을 거절하므로(날짜 최소 1개)
         // 수집이 만들어 둔 상황을 저장소로 흉내 낸다
@@ -399,7 +402,7 @@ class ManagerApiIntegrationTest extends ApiIntegrationTestSupport {
         assertNotNull(row, "날짜 없는 회차를 넣었더니 할 일에서 사라졌다");
         assertEquals("FIRST_INPUT", row.path("action").asText(), "날짜 없는 회차가 일정으로 세어졌다");
         assertEquals("NONE", row.path("freshness").asText());
-        assertEquals(1, row.path("scheduleCount").asInt(), "회차 행 자체는 보여야 모달에서 지울 수 있다");
+        assertEquals(before + 1, row.path("scheduleCount").asInt(), "회차 행 자체는 보여야 모달에서 지울 수 있다");
 
         MvcResult pub = mockMvc.perform(get("/api/certificates/browse").param("query", name).param("size", "50"))
                 .andExpect(status().isOk()).andReturn();

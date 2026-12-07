@@ -9,6 +9,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 /**
  * 자격증 조회 API (설계 05 §2-1, §2-2). <b>비로그인 공개</b>.
  * 로그인 상태면 {@code favorited} 플래그가 채워진다 — {@code @CurrentMember(required = false)}.
@@ -34,7 +36,10 @@ public class CertificateController {
     @GetMapping("/browse")
     public ResponseEntity<CertificateDtos.BrowseResponse> browse(
             @RequestParam(required = false) String query,
-            @RequestParam(required = false) String category,
+            /* 분류는 <b>여럿</b>이 올 수 있다 — 합집합("어학 또는 금융")이다.
+               category=A&category=B 와 category=A,B 를 둘 다 받는다(스프링이 풀어 준다).
+               화면이 칩 복수 선택으로 바뀌면서 생겼고, category=A 하나인 옛 링크도 그대로 동작한다. */
+            @RequestParam(required = false) List<String> category,
             /* OPEN(지금 접수 중) · SOON(일주일 안에 접수 시작). 없으면 전체 */
             @RequestParam(required = false) String state,
             @RequestParam(defaultValue = "0") int page,
@@ -53,6 +58,18 @@ public class CertificateController {
     @GetMapping("/categories")
     public ResponseEntity<CertificateDtos.CategoryResponse> categories() {
         return ResponseEntity.ok(certificateService.categories());
+    }
+
+    /**
+     * 다가오는 시험 — 홈 화면이 <b>검색창보다 먼저</b> 보여 주는 칸(2026-11-27).
+     * 접수 중·접수 예정·시험 예정인 것만, 가까운 순으로. 목록(browse)의 기본 순서가
+     * 인기순·가나다순으로 돌아가면서 "급한 것"을 보여 주는 일이 여기로 옮겨 왔다.
+     */
+    @GetMapping("/upcoming")
+    public ResponseEntity<CertificateDtos.SearchResponse> upcoming(
+            @RequestParam(defaultValue = "6") int size,
+            @CurrentMember(required = false) Member member) {
+        return ResponseEntity.ok(certificateService.upcoming(size, idOf(member)));
     }
 
     @GetMapping("/popular")

@@ -80,17 +80,28 @@ export default function CardStatus({
       </>
     );
   }
+  /*
+   * ⚠️ '미정'은 경고가 아니라 <b>정보의 부재</b>다 — 중립 배지를 쓴다(2026-11-14).
+   *
+   * 그전엔 둘 다 k-badge--warn(주황)이었다. 실측하니 첫 화면 48장 중 <b>29장(60%)이 주황</b>이었고
+   * (다음 회차 미정 17 · 일정 미정 12), 정작 사용자가 지금 할 수 있는 일인 '접수 중'(초록)은
+   * <b>단 1장</b>이라 그 속에 묻혔다. 경고색을 가장 흔하고 가장 할 일 없는 상태에 다 써 버린 것이다.
+   *
+   * 주황은 "뭔가 잘못됐다"고 읽힌다. 하지만 시행처가 다음 회차를 아직 공고하지 않은 것은
+   * 우리 잘못도 사용자 잘못도 아니고, <b>사용자가 고칠 수 있는 것도 없다.</b> 색을 거두고
+   * 글자로만 말한다 — 강조는 한 곳에만(§19-4), 덜어내는 것도 디자인이다(§19-6).
+   */
   if (state === 'PAST_ONLY') {
     return (
       <>
-        <span className="k-badge k-badge--warn">다음 회차 미정</span>
+        <span className="k-badge badge-neutral">다음 회차 미정</span>
         {!compact && lastExamDate && <span className="when">마지막 시험 {lastExamDate}</span>}
       </>
     );
   }
   return (
     <>
-      <span className="k-badge k-badge--warn">일정 미정</span>
+      <span className="k-badge badge-neutral">일정 미정</span>
       {!compact && <span className="when">일정이 확인되면 알려 드립니다</span>}
     </>
   );

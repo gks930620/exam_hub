@@ -59,3 +59,55 @@ describe('CardStatus — 추정 날짜 표시', () => {
     expect(screen.getByText('일정 미정')).toBeTruthy();
   });
 });
+
+/**
+ * <b>경고색은 사용자가 할 일이 있을 때만 쓴다.</b>
+ *
+ * <p>2026-11-14 실측: 첫 화면 48장 중 <b>29장(60%)이 주황</b>이었다 — 다음 회차 미정 17 ·
+ * 일정 미정 12. 정작 사용자가 지금 할 수 있는 일인 '접수 중'(초록)은 <b>1장</b>이라 그 속에
+ * 묻혔다. 경고색을 가장 흔하고 가장 할 일 없는 상태에 다 써 버린 것이다.
+ *
+ * <p>'미정'은 경고가 아니라 <b>정보의 부재</b>다. 시행처가 다음 회차를 아직 공고하지 않은 것은
+ * 우리 잘못도 사용자 잘못도 아니고 사용자가 고칠 수 있는 것도 없다 — 색 없이 글자로만 말한다.
+ *
+ * <p>이 테스트가 깨지면 숫자만 맞추지 말고 <b>색이 무슨 뜻인지</b>를 먼저 정한다(§19-4).
+ */
+describe('CardStatus — 배지 색은 역할이 있다', () => {
+  const nothing = { badge: null, label: null, at: null, dday: null, lastExamDate: null };
+
+  function badgeOf(el: HTMLElement): HTMLElement {
+    const found = el.closest('.k-badge');
+    expect(found).toBeTruthy();
+    return found as HTMLElement;
+  }
+
+  it("'일정 미정'은 경고색이 아니다", () => {
+    render(<CardStatus state="NONE" {...nothing} compact />);
+
+    const badge = badgeOf(screen.getByText('일정 미정'));
+    expect(badge.classList.contains('k-badge--warn')).toBe(false);
+    expect(badge.classList.contains('badge-neutral')).toBe(true);
+  });
+
+  it("'다음 회차 미정'도 경고색이 아니다", () => {
+    render(<CardStatus state="PAST_ONLY" {...nothing} compact />);
+
+    const badge = badgeOf(screen.getByText('다음 회차 미정'));
+    expect(badge.classList.contains('k-badge--warn')).toBe(false);
+    expect(badge.classList.contains('badge-neutral')).toBe(true);
+  });
+
+  /** 지금 할 수 있는 일 하나만 색을 갖는다 — 그래서 눈에 들어온다 */
+  it("'접수 중'만 초록을 갖는다", () => {
+    const { unmount } = render(
+      <CardStatus state="UPCOMING" {...nothing} badge="REG_OPEN" label="1회 필기" compact />);
+    expect(badgeOf(screen.getByText(/접수 중/)).classList.contains('k-badge--ok')).toBe(true);
+    unmount();
+
+    // 나머지 예정 상태는 강조색 하나(인디고)로 — 초록을 나눠 쓰지 않는다
+    render(<CardStatus state="UPCOMING" {...nothing} badge="EXAM_UPCOMING" label="1회 필기" compact />);
+    const upcoming = badgeOf(screen.getByText(/시험 예정/));
+    expect(upcoming.classList.contains('k-badge--ok')).toBe(false);
+    expect(upcoming.classList.contains('k-badge--point')).toBe(true);
+  });
+});

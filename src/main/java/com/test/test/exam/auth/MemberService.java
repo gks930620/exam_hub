@@ -128,6 +128,12 @@ public class MemberService {
      */
     @Transactional
     public void withdraw(Member member) {
+        // 매니저는 탈퇴할 수 없다(2026-12-07). 운영자 계정이 실수 한 번에 사라지면 운영 화면에
+        // 들어갈 길이 없어진다 — 운영에서는 DB 에 손으로 다시 넣어야 돌아온다. 화면도 버튼을
+        // 숨기지만 주소는 누구나 칠 수 있으니 여기서 막는다.
+        if (member.isAdmin()) {
+            throw new BusinessRuleException("매니저 계정은 탈퇴할 수 없습니다. 서버 담당자에게 요청하세요.");
+        }
         List<UserFavorite> favorites = userFavoriteRepository.findByMemberOrderByCreatedAtAsc(member);
         favorites.forEach(f -> f.getCertificate().decrementFavorite());
         userFavoriteRepository.deleteAll(favorites);

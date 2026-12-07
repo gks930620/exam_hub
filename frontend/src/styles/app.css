@@ -45,7 +45,7 @@
   margin: 0; font-size: var(--t-xl); font-weight: var(--display-weight); letter-spacing: var(--display-tracking);
   word-break: keep-all; overflow-wrap: anywhere;
 }
-.page-header p { margin: 4px 0 0; color: var(--muted); font-size: var(--t-sm); }
+.page-header p { margin: var(--sp-1) 0 0; color: var(--muted); font-size: var(--t-sm); }
 .page-avatar {
   width: 46px; height: 46px; flex: none; border-radius: var(--r-lg);
   display: grid; place-items: center; font-size: var(--t-lg);
@@ -71,10 +71,13 @@
 .card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); }
 @media (max-width: 1024px) { .card-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 768px) { .card-grid { grid-template-columns: 1fr; } }
-.exam-card { display: flex; flex-direction: column; }
+/* ⚠️ min-width: 0 을 빼면 안 된다(2026-11-27). 그리드 칸(1fr)은 내용의 최소 폭 아래로 안 줄어드는데,
+   설명 줄(.exam-summary)이 nowrap 이라 그 최소 폭이 <b>글자 전체 길이</b>가 된다 — 카드 한 장이
+   화면 폭만큼 늘어나 3단이 무너졌다. 0 을 주면 칸이 먼저 정해지고 글자가 그 안에서 잘린다. */
+.exam-card { display: flex; flex-direction: column; min-width: 0; }
 .exam-card .top { display: flex; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-4); }
 .exam-card .grow { flex: 1; min-width: 0; text-decoration: none; color: inherit; }
-.exam-card h3 { margin: 0 0 4px; font-size: var(--t-md); font-weight: var(--w-bold); }
+.exam-card h3 { margin: 0 0 var(--sp-1); font-size: var(--t-md); font-weight: var(--w-bold); }
 /* 크기·색은 아래 §19 블록이 정한다 — 여기 두면 두 곳이 서로 다른 말을 하게 된다 */
 .exam-card .sub { margin: 0; }
 .exam-card .star {
@@ -90,11 +93,16 @@
 }
 .exam-card .when { font-size: var(--t-xs); color: var(--muted); }
 
-/* ── 상세: D-day 히어로 — 골격은 킷 .k-hero (hero-bg/fg 토큰이 대비 담당) ── */
-.hero { text-align: center; }
-.hero .num { color: var(--point); }
-[data-theme="dark"] .hero .num { color: inherit; }
-/* .hero-dday 의 치수는 아래 "히어로 (상세 D-day)" 블록 한 곳이 정한다 — 두 곳에 두면 서로 다른 말을 한다(§19-8) */
+/* ── 상세: 시험 소개 — 머리글(이름·버튼)과 일정표 사이의 평범한 칸 ──
+   띠(.k-hero)가 아니다. 예전 D-day 띠 자리에 색 띠를 그대로 두었다가 "디자인으로 띠에 넣으라는 게
+   아니라, 그 자리에 시험 정보를 두라는 것"이라는 지적을 받았다(2026-11-27).
+   읽는 글이라 한 줄이 너무 길지 않게 폭을 묶는다(60자 안팎). */
+.exam-about { margin: 0 0 var(--sp-6); }
+.exam-about h2 {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--t-sm); letter-spacing: var(--label-tracking); color: var(--muted2); font-weight: var(--w-bold);
+}
+.exam-about p { margin: 0; max-width: 60ch; font-size: var(--t-md); line-height: 1.6; color: var(--text); word-break: keep-all; }
 
 /* ── 표 부속 ── */
 .data-table td.round { font-weight: var(--w-bold); color: var(--text); white-space: nowrap; }
@@ -139,7 +147,7 @@
 .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); }
 .form-grid .wide { grid-column: 1 / -1; }
 @media (max-width: 768px) { .form-grid { grid-template-columns: 1fr; } }
-.field { display: flex; flex-direction: column; gap: 6px; }
+.field { display: flex; flex-direction: column; gap: var(--sp-2); }
 .field > span { font-size: var(--t-xs); font-weight: var(--w-bold); color: var(--muted); }
 
 /* ── 운영 화면 갈래 ── */
@@ -186,23 +194,22 @@
 .star[data-on="true"] { color: var(--point-2); }
 .star:focus-visible { outline: none; box-shadow: var(--sh-point); border-radius: var(--r-pill); }
 
-/* 칩 안 개수 */
-.k-chip .cnt { font-style: normal; color: var(--muted2); margin-left: 4px; font-size: var(--t-xs); }
+/* ── 무슨 시험인가 한 줄 (2026-11-27) ──
+   이름이 비슷한 시험을 잘못 고르지 않게 카드·상세에 싣는 설명.
+   카드가 841장이라 두 줄이 되면 카드 높이가 들쭉날쭉해진다 — 한 줄로 자른다.
+   제목(h3)·분류줄(.sub) 다음의 셋째 줄이라 가장 약하게 보여야 한다. */
+.exam-summary {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--t-xs); color: var(--muted2); line-height: 1.5;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 
-/* 히어로 (상세 D-day) */
-.hero { margin-bottom: var(--sp-6); }
-.hero-dday {
-  display: flex; align-items: center; justify-content: center;
-  gap: clamp(16px, 4vw, 40px); flex-wrap: wrap; text-align: left;
-}
-.hero-dday .num {
-  font-size: clamp(48px, 9vw, 76px); font-weight: var(--w-heavy);
-  letter-spacing: var(--display-tracking); line-height: .95; font-variant-numeric: tabular-nums;
-}
-.hero-dday .num small { font-size: .34em; font-weight: var(--w-bold); margin-left: 4px; }
-.hero-dday .what { max-width: 34ch; }
-.hero-dday .what strong { display: block; font-size: var(--t-lg); font-weight: var(--w-bold); }
-.hero-dday .what span { display: block; margin-top: 6px; opacity: .9; font-size: var(--t-sm); }
+/* 원본 확인 버튼 아래 한 줄 안내 — 시험별 페이지가 아니라 목록으로 보낼 때만 나온다 */
+.official-hint { margin: calc(var(--sp-2) * -1) 0 var(--sp-4); }
+
+/* 칩 안 개수 */
+.k-chip .cnt { font-style: normal; color: var(--muted2); margin-left: var(--sp-1); font-size: var(--t-xs); }
+
 .hero-actions { margin-top: var(--sp-5); display: flex; gap: var(--sp-2); justify-content: center; flex-wrap: wrap; }
 
 /* ── 캘린더 ── */
@@ -217,7 +224,7 @@
 .day-row .date b { display: block; font-size: var(--t-xl); font-weight: var(--w-heavy); letter-spacing: var(--tracking-tight); color: var(--text); }
 .day-row .date span { font-size: var(--t-xs); }
 .day-row .body { flex: 1; min-width: 0; }
-.day-row .body h3 { margin: 0 0 4px; font-size: var(--t-sm); font-weight: var(--w-bold); }
+.day-row .body h3 { margin: 0 0 var(--sp-1); font-size: var(--t-sm); font-weight: var(--w-bold); }
 
 /* ── 설정: 스위치 ── */
 .switch-row {
@@ -230,7 +237,7 @@
 .switch-row:focus-visible { outline: none; background: var(--point-soft); }
 .switch-row .label { flex: 1; min-width: 0; }
 .switch-row .label b { display: block; font-size: var(--t-sm); font-weight: var(--w-bold); }
-.switch-row .label span { display: block; margin-top: 3px; font-size: var(--t-xs); color: var(--muted2); }
+.switch-row .label span { display: block; margin-top: var(--sp-1); font-size: var(--t-xs); color: var(--muted2); }
 .switch {
   flex: none; width: 46px; height: 27px; border-radius: var(--r-pill);
   background: var(--surface-alt); border: var(--bw) solid var(--border-strong);
@@ -248,16 +255,16 @@
 .post-row { display: flex; align-items: center; gap: var(--sp-4); text-decoration: none; color: inherit; }
 .post-main { flex: 1; min-width: 0; }
 .post-row h3 {
-  margin: 8px 0 5px; font-size: var(--t-md); font-weight: var(--w-bold);
+  margin: var(--sp-2) 0 var(--sp-1); font-size: var(--t-md); font-weight: var(--w-bold);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.post-row .cnt { font-style: normal; color: var(--point); font-size: var(--t-sm); margin-left: 6px; }
+.post-row .cnt { font-style: normal; color: var(--point); font-size: var(--t-sm); margin-left: var(--sp-1); }
 .post-row .sub { margin: 0; font-size: var(--t-xs); color: var(--muted2); }
 .post-row .views { flex: none; font-size: var(--t-xs); color: var(--muted2); font-variant-numeric: tabular-nums; }
 .panel-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .post-body { font-size: var(--t-md); line-height: var(--lh-relaxed); white-space: pre-wrap; word-break: break-word; }
 .comment-list { display: flex; flex-direction: column; gap: var(--sp-2); }
-.comment .head { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: 7px; }
+.comment .head { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .comment .head b { font-size: var(--t-sm); font-weight: var(--w-bold); }
 .comment .head .when { font-size: var(--t-xs); color: var(--muted2); }
 .comment p { margin: 0; font-size: var(--t-sm); line-height: var(--lh); white-space: pre-wrap; word-break: break-word; }
@@ -320,11 +327,14 @@
 /* ── 시험 찾기 첫 화면 — 킷 데모(히어로 + 지표 타일 + 라벨 섹션)의 구조 그대로 ── */
 .search-hero h1 { max-width: 22ch; word-break: keep-all; }
 .search-hero p { word-break: keep-all; }
+/* 히어로의 할 일 줄 — 이제 검색칸 하나다(분류 드롭다운은 2026-11-27 에 복수 선택 칩으로 내려갔다).
+   그래서 검색칸이 띠 폭을 다 쓴다 — 고르는 일과 찾는 일을 한 줄에 겹쳐 두지 않는다. */
 .search-row { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
 .search-row .searchbar { flex: 1 1 360px; margin: 0; }
-.search-row .k-select { flex: 0 0 220px; width: auto; }
-.search-row .k-input, .search-row .k-select { background: var(--surface); }
-.list-head { margin-bottom: var(--sp-3); }
+.search-row .k-input { background: var(--surface); }
+/* scroll-margin-top: 쪽을 넘기면 이 제목으로 스크롤하는데, 상단 메뉴가 고정이라 그 밑에 깔려
+   "전체 시험 807개"가 안 보였다(2026-12-07 브라우저로 확인). 메뉴 높이만큼 띄운다. */
+.list-head { margin-bottom: var(--sp-3); scroll-margin-top: calc(var(--sp-8) * 3); }
 .list-head h2 .more { margin-left: var(--sp-2); font-weight: var(--w-medium); }
 .section-head h2 {
   font-size: var(--t-sm); letter-spacing: var(--label-tracking); color: var(--muted2);
@@ -352,13 +362,13 @@
 .todo-strip__num { font-size: var(--t-2xl); font-weight: var(--w-heavy); color: var(--point); letter-spacing: var(--display-tracking); }
 .todo-strip__label { font-size: var(--t-sm); color: var(--muted); font-weight: var(--w-bold); }
 .todo-strip__parts { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
-.todo-strip__parts .k-chip b { margin-left: 4px; }
+.todo-strip__parts .k-chip b { margin-left: var(--sp-1); }
 .schedule-modal { max-width: 720px; }
 .schedule-modal__title { font-size: var(--t-lg); margin: 0; }
-.schedule-modal__title .k-muted { font-weight: var(--w-medium); font-size: var(--t-sm); margin-left: 6px; }
+.schedule-modal__title .k-muted { font-weight: var(--w-medium); font-size: var(--t-sm); margin-left: var(--sp-2); }
 .schedule-modal .k-modal__body { max-height: 70vh; overflow-y: auto; }
 .schedule-modal .k-modal__foot { display: flex; align-items: center; gap: var(--sp-2); }
-.data-table.compact td, .data-table.compact th { padding-top: 6px; padding-bottom: 6px; font-size: var(--t-sm); }
+.data-table.compact td, .data-table.compact th { padding-top: var(--sp-2); padding-bottom: var(--sp-2); font-size: var(--t-sm); }
 .rotate45 { transform: rotate(45deg); }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -388,8 +398,13 @@
 .exam-card .when {                                 /* 2단 내용 — 언제 접수하나. 이걸 보러 온다 */
   font-size: var(--t-md); color: var(--text);
 }
-.exam-card .sub {                                  /* 3단 라벨 — 분류·기관. 굵기와 색으로만 가른다 */
-  font-size: var(--t-sm); font-weight: var(--w-bold); color: var(--muted);
+/* 3단 라벨 — 분류·기관.
+   ⚠️ 굵기(--w-bold)를 줬던 이유는 <b>같은 크기의 2단(.when)과 가르기 위해서</b>였다. 그런데 목록
+   카드는 compact 라 .when 을 아예 렌더하지 않는다(CardStatus) — 가를 상대가 없는데 굵기만 남아
+   카드의 글자 셋이 전부 굵었다(제목 800 · 분류 700 · 배지 800). §19-2 "굵기는 1단에만 쓴다"로
+   돌린다. 색(--muted)만으로 이미 라벨로 읽힌다. 이유가 사라진 규칙은 남기지 않는다(§19-8). */
+.exam-card .sub {
+  font-size: var(--t-sm); font-weight: var(--w-normal); color: var(--muted);
 }
 
 /* §19-5-1 가변 길이는 한 블록이 흡수한다 — 시험명이 1~3줄로 달라져도
@@ -442,8 +457,12 @@
   line-height: var(--lh-tight); margin-bottom: var(--sp-2);
 }
 .exam-card .sub { font-size: var(--t-md); }        /* 3단 라벨 — 굵기·색으로만 가른다 */
-.exam-card .foot .k-badge {                        /* 상태는 카드에 남은 유일한 정보다 — 작으면 안 된다 */
-  font-size: var(--t-md); padding: 6px var(--sp-3);
+/* 상태는 카드에 남은 유일한 정보다 — 작으면 안 된다. 다만 <b>굵기까지 1단급일 필요는 없다</b>:
+   킷 기본 배지는 12px 라 800 이 맞지만, 여기선 15px 로 키워 놔서 800 이면 제목과 같은 급으로
+   읽힌다. 15px 에서는 700 으로 충분하다 — 카드에서 800 은 제목 하나만 갖는다(§19-2).
+   세로 여백 6px 은 간격 계단 밖이었다(이 파일이 스스로 금한 값이다 — 아래 "여백은 전부 계단에서" 참고). */
+.exam-card .foot .k-badge {
+  font-size: var(--t-md); font-weight: var(--w-bold); padding: var(--sp-2) var(--sp-3);
 }
 
 /* 별도 같이 키운다 — 40px 제목 줄 옆에서 32px 은 눌려 보인다(§19-5-2 글리프와 글의 높이를 맞춘다) */
@@ -522,7 +541,7 @@
   background: var(--surface); border-color: var(--border-strong); box-shadow: var(--sh-2);
 }
 .account-menu__head {
-  display: flex; flex-direction: column; gap: 2px;
+  display: flex; flex-direction: column; gap: var(--sp-1);
   padding: var(--sp-2) var(--sp-3) var(--sp-3);
   border-bottom: var(--bw) solid var(--border-strong); margin-bottom: var(--sp-2);
 }
@@ -610,7 +629,7 @@
 .chip-row--flush { margin-bottom: 0; }
 .field--spaced { margin-top: var(--sp-6); }
 .post-title { margin-top: var(--sp-2); }
-.fineprint--tight { margin: 2px 0 0; }             /* 표 칸 안 한 줄 덧붙임 */
+.fineprint--tight { margin: var(--sp-1) 0 0; }             /* 표 칸 안 한 줄 덧붙임 */
 .fold-panel-alert { margin-bottom: var(--sp-4); }  /* 폼 위 안내 띠 */
 
 /* ── 추정 날짜 표시 (2026-09-21) ──
@@ -656,9 +675,73 @@
    "지금 접수 중"만 보는 길. 이 서비스의 약속이 접수 마감인데 그때까지 841종을 인기순으로
    훑는 것이 전부였다. 히어로 바로 아래 한 줄 — 검색을 하기 전에 눈에 들어와야 한다.
    숫자는 안 붙인다: 분류를 같이 걸면 전체 기준 숫자와 목록 수가 어긋난다. */
+/* ⚠️ 음수 여백으로 히어로에 끌어붙이던 것을 뺐다(2026-11-14).
+   calc(--sp-5 * -1) 이 위로 20px 당겨서 히어로와 <b>4px</b>, 아래 목록 머리와는 <b>20px</b> 였다 —
+   칩 줄이 히어로에 붙어 띠의 일부처럼 보이고 위아래가 5배 어긋났다. 같은 수법을 상세에서
+   이미 한 번 걷어냈다(§19-5-3 "음수 여백은 죽은 여백을 만드는 쪽"). 위는 히어로의 아래 여백
+   24px 이 맡고, 아래도 24px — 묶음 사이는 같게 두고 묶음 안(목록 머리→카드)만 좁힌다. */
 .state-chips {
   display: flex; gap: var(--sp-2); flex-wrap: wrap;
-  margin: calc(var(--sp-5) * -1) 0 var(--sp-5);
+  margin: 0 0 var(--sp-3);
+}
+
+/* ── 다가오는 시험 (2026-11-27) ──
+   검색창 위의 한 칸. 목록이 인기순·가나다순이라 "급한 것"은 여기서만 보인다.
+   목록 카드보다 작고 얇다 — 본체는 아래 목록이고 이건 먼저 훑는 줄이다. 6장이 한 줄(넓은 화면),
+   좁아지면 3장·2장으로 접힌다. min-width: 0 은 긴 시험명이 칸을 밀어 넓히지 못하게 한다. */
+.upcoming { margin: 0 0 var(--sp-6); }
+.upcoming-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--sp-2); }
+@media (max-width: 1024px) { .upcoming-row { grid-template-columns: repeat(3, 1fr); } }
+/* 폰에서는 한 줄로 두고 옆으로 민다(2026-12-07 브라우저로 확인) — 2단 3줄로 접으면 여섯 장이
+   검색창을 화면 한 장 아래로 밀어낸다. 이 칸은 먼저 훑는 줄이지 본체가 아니다. */
+@media (max-width: 768px) {
+  .upcoming-row {
+    display: flex; overflow-x: auto; scroll-snap-type: x proximity;
+    scrollbar-width: none; padding-bottom: var(--sp-1);
+  }
+  .upcoming-row::-webkit-scrollbar { display: none; }
+  .upcoming-card { flex: 0 0 62%; scroll-snap-align: start; }
+}
+.upcoming-card {
+  display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0;
+  padding: var(--sp-3); text-decoration: none; color: inherit;
+}
+.upcoming-card strong {
+  font-size: var(--t-sm); font-weight: var(--w-bold); line-height: 1.35;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ── 분류 필터 (복수 선택 칩, 2026-11-27) ──
+   드롭다운(하나만)에서 칩(여럿)으로 바뀐 자리. 1단은 묶음(국가기술자격·어학·금융…),
+   세부는 고른 묶음 아래에만 펼친다 — 35개를 평평하게 깔면 5줄이고 카드가 접힌다.
+   상태 칩과 한 묶음으로 보여야 해서 위 간격은 좁게(--sp-3), 목록과는 넓게(--sp-6) 띄운다. */
+.cat-filter { margin: 0 0 var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-2); }
+.cat-chips { display: flex; gap: var(--sp-2); flex-wrap: wrap; align-items: center; }
+
+/* 묶음 일부만 걸린 상태 — 눌림(배경 반전)이 아니라 테두리만 강조한다.
+   전부 걸린 것과 같은 모양이면 화면이 "국가기술자격 전부"라고 거짓말을 한다. */
+.cat-chips .k-chip[data-partial="true"] {
+  border-color: var(--point); color: var(--point); font-weight: var(--w-bold);
+}
+
+/* 세부 줄은 묶음 줄에 딸린 것으로 보여야 한다 — 왼쪽을 들여쓰고 칩을 한 치 작게 */
+.cat-chips--leaf {
+  padding-left: var(--sp-3);
+  border-left: var(--bw) solid var(--border);
+}
+.cat-leaf-label {
+  font-size: var(--t-xs); color: var(--muted2); font-weight: var(--w-bold);
+  margin-right: var(--sp-1);
+}
+/* 세부 칩은 묶음 칩보다 한 치 작다 — 어느 쪽이 상위인지가 크기로 보여야 한다.
+   킷에 작은 칩 변종(.k-chip--sm 같은 것)이 없어서 여기서 범위로 줄인다 —
+   `.k-*` 를 새로 만들지 않는다는 규칙 때문이다(킷 계약은 킷만 늘린다). */
+.cat-chips--leaf .k-chip { padding: 2px var(--sp-2); font-size: var(--t-xs); }
+
+/* 폰에서는 묶음이 16개라 줄이 길어진다 — 가로 스크롤 대신 접어 내린다(세로가 읽기 쉽다).
+   들여쓰기는 좁혀서 칩이 들어갈 폭을 벌어 준다. */
+@media (max-width: 768px) {
+  .cat-chips--leaf { padding-left: var(--sp-2); }
 }
 
 /* ── 확인 메일 줄 (2026-09-22) ──

@@ -102,7 +102,10 @@ export default function App() {
               // 계정 자리는 사람 아이콘 하나 — 누르면 내 정보·로그아웃이 내려온다(AccountMenu)
               <AccountMenu me={me} onLogout={logout} />
             ) : (
-              <NavLink to="/login" className="k-btn k-btn--primary k-btn--sm">로그인</NavLink>
+              // ⚠️ NavLink 가 아니라 Link 다. NavLink 는 /login 에 있을 때 aria-current="page" 를 붙이는데,
+              //    킷의 메뉴 탭 규칙(.k-topnav a[aria-current="page"])이 그걸 보고 글자색을 본문색으로 바꾸고
+              //    밑줄을 그어서 <b>로그인 화면에서만</b> 버튼이 깨져 보였다(2026-11-27). 버튼은 탭이 아니다.
+              <Link to="/login" className="k-btn k-btn--primary k-btn--sm">로그인</Link>
             )}
           </div>
       </header>

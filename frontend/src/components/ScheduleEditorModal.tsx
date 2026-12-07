@@ -111,8 +111,11 @@ export default function ScheduleEditorModal({ certificateId, name, onClose, onSa
 
   async function cancel(scheduleId: number) {
     if (!confirm('이 회차를 취소 처리할까요? (삭제가 아니라 상태만 취소로 바뀝니다)')) return;
+    // 앞서 저장하고 남은 "저장했습니다"를 지운다 — 안 지우면 취소한 뒤에도 저장했다고 말한다
+    setErr(null); setMsg(null);
     try {
       await examApi.adminCancelSchedule(scheduleId);
+      setMsg('취소 처리했습니다. 대기 중이던 알림도 멈췄습니다.');
       setDirty(true);
       await reload();
     } catch (e) {

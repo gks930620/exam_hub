@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { examApi } from '../api/exams';
 import { fmtAt as fmt } from '../lib/format';
-import { eventAtLabel, roundLabel } from '../lib/status';
+import { roundLabel } from '../lib/status';
 import ExamInfo from '../components/ExamInfo';
 import { useAuth, useRequireLogin } from '../auth';
 import type { DetailResponse, ScheduleStatus } from '../api/types';
@@ -75,6 +75,11 @@ export default function DetailPage() {
   // "다음 회차 미정"은 살아 있는 회차가 전부 지났을 때다 — 취소된 회차만 있으면 "지났다"가 아니라 "없다"
   const active = d.schedules.filter((s) => s.status === 'ACTIVE');
   const pastOnly = active.length > 0 && !d.nextEvent && !d.rolling;
+  // 소개 한 줄이 큐넷 시험과목에서 온 것이고("시험과목 — …") 아래 '시험 정보' 표에 과목이 있으면
+  // 같은 과목이 화면에 두 번 나온다(2026-12-07 브라우저로 확인). 그럴 땐 소개 칸을 겹쳐 그리지 않는다.
+  // 카드에서는 그 한 줄이 유일한 설명이라 그대로 쓴다 — 겹치는 것은 상세뿐이다.
+  const summaryRepeatsSubjects =
+    !!d.summary && d.summary.startsWith('시험과목 — ') && !!d.examInfo?.subjects;
 
   return (
     <>
@@ -90,8 +95,24 @@ export default function DetailPage() {
             <Icon name="star" size={18} filled={!!me && d.favorited} />
             {!me ? '로그인하고 등록' : d.favorited ? '등록됨' : '관심 등록'}
           </button>
+          {/* 원본 확인 — 화면 맨 밑 작은 글씨였다(2026-11-27 사용자 지적).
+              우리가 아무리 잘 모아도 최종 확인은 시행처에서 해야 하는데, 그 길이 안 보이면
+              사용자는 우리 날짜를 그대로 믿거나 검색을 처음부터 다시 한다.
+              글자는 주소가 아니라 <b>시행처 이름</b>이다 — 주소만 보고는 누를지 판단이 안 된다. */}
+          {d.officialUrl && (
+            <a className="k-btn k-btn--secondary" href={d.officialUrl} target="_blank" rel="noreferrer noopener">
+              <Icon name="external" size={18} />
+              {d.officialSite ? `${d.officialSite}에서 원본 확인` : '시행처에서 원본 확인'}
+            </a>
+          )}
         </div>
       </div>
+
+      {/* 시험별 페이지가 아니라 목록으로 보낼 때는 거기서 뭘 해야 하는지 같이 말한다 —
+          목록에 떨어뜨려 놓고 입을 닫으면 사용자가 메뉴를 뒤진다 */}
+      {d.officialUrl && d.officialHint && (
+        <p className="k-help official-hint">{d.officialHint}</p>
+      )}
 
       {err && <div className="k-alert k-alert--err" role="alert">{err}</div>}
 
@@ -127,22 +148,23 @@ export default function DetailPage() {
         </div>
       )}
 
-      {d.nextEvent && (
-        <section className="k-hero hero">
-          <div className="hero-dday">
-            <span className="num">
-              {d.nextEvent.dday >= 0 ? d.nextEvent.dday : `+${-d.nextEvent.dday}`}
-              <small>일</small>
-            </span>
-            <span className="what">
-              <strong>{d.nextEvent.label}</strong>
-              {/* 카드와 같은 규약을 쓴다 — 시험 진행 중은 '~ 종료일', 합격 발표는 날짜만.
-                  fmt 를 그대로 쓰면 뜻 없는 00:00 이 찍히고 '그날 시험'으로 읽힌다(351종에 걸렸다) */}
-              <span>{eventAtLabel(d.nextEvent.badge, d.nextEvent.at)}</span>
-            </span>
-          </div>
+      {/* 시험 소개 — 예전에는 이 자리에 D-day 띠가 있었다(2026-11-27 사용자 결정으로 걷어냄).
+          같은 날짜가 띠와 표에 두 번 나왔고, 띠만 봐서는 그 회차의 접수·시험·발표를 한꺼번에
+          볼 수 없었다. 날짜는 아래 표 한 곳이 맡고, 이 자리는 <b>이게 무슨 시험인가</b>를 말한다 —
+          이름이 비슷한 시험에 잘못 접수하지 않게.
+          받아 둔 설명이 없으면 띠를 만들지 않는다. 지어낸 설명은 틀린 접수로 이어진다. */}
+      {d.summary && !summaryRepeatsSubjects && (
+        <section className="exam-about" aria-label="시험 소개">
+          <h2>어떤 시험인가요</h2>
+          <p>{d.summary}</p>
         </section>
       )}
+
+      {/* 날짜만으로는 '이 시험 볼까'를 정할 수 없다 — 일정표보다 먼저 둔다.
+          ⚠️ '연간 일정' 제목 <b>아래</b>에 두지 않는다. 예전엔 일정 분기 안에 있어서 제목과 표 사이에
+          이 블록이 끼었고(제목은 위에, 표는 한 화면 아래에), 회차가 없는 시험에서는 아예 안 보였다
+          — 일정이 없을수록 이 정보가 더 필요한데도(2026-12-07 브라우저로 확인). */}
+      <ExamInfo info={d.examInfo} />
 
       <div className="section-head">
         <h2>연간 일정</h2>
@@ -168,17 +190,8 @@ export default function DetailPage() {
         )
       ) : (
         <>
-          {d.schedules.some((s) => s.confirmed === false) && (
-            <div className="k-alert k-alert--warn detail-alert">
-              <b>일부 날짜는 추정치입니다.</b> 회차 패턴으로 계산한 값이라 실제와 다를 수 있으니,
-              접수 전에 시행처 공고를 꼭 확인하세요.
-            </div>
-          )}
           {/* 표는 가로 스크롤 래퍼 안에만 둔다 — 390px 에서 표가 화면 밖으로 나갔다.
               래퍼는 회색 판(카드)이다 — 흰 바탕에 선만 있는 표는 면이 안 갈린다(설계 05 §19-3) */}
-          {/* 날짜만으로는 '이 시험 볼까'를 정할 수 없다 — 표 앞에 둔다 */}
-      <ExamInfo info={d.examInfo} />
-
       <div className="k-card k-card--flush k-tablewrap">
             <table className="k-table data-table">
               <thead>
@@ -199,10 +212,6 @@ export default function DetailPage() {
                         {roundLabel(s.year, s.round)}
                         {d.splitsByExamType && <> · {TYPE_LABEL[s.examType] ?? s.examType}</>}
                         {badge && <> <span className={`k-badge ${badge.tone}`}>{badge.label}</span></>}
-                        {/* 추정치를 확정처럼 보여주면 "마감을 놓치지 않게 해준다"는 약속을 스스로 깬다 */}
-                        {s.confirmed === false && (
-                          <> <span className="k-badge k-badge--warn" title={s.provenanceLabel ?? undefined}>시행처 확인 필요</span></>
-                        )}
                       </td>
                       <td className="nowrap">{s.regStartAt ? `${fmt(s.regStartAt)} ~ ${fmt(s.regEndAt)}` : '-'}</td>
                       <td className="nowrap">
@@ -220,10 +229,13 @@ export default function DetailPage() {
         </>
       )}
 
-      {d.sourceUrl && (
+      {/* 여기는 <b>수집 기록</b>이다 — "출처"는 위의 원본 확인 버튼이 맡는다(2026-11-27).
+          그전에는 이 작은 글씨가 출처의 전부였고, 거기 적힌 주소는 큐넷 일정 2,469건이
+          전부 `q-net.or.kr/` — 홈페이지 뿌리였다. 눌러도 자기 시험을 다시 찾아야 하는 주소를
+          "출처"라고 적어 둔 셈이라, 주소는 빼고 <b>언제 받은 값인가</b>만 남겼다. */}
+      {d.collectedAt && (
         <p className="fineprint">
-          출처: <a href={d.sourceUrl} target="_blank" rel="noreferrer">{d.sourceUrl}</a>
-          {d.collectedAt && <> · 수집 {fmt(d.collectedAt)}</>}
+          이 일정은 {fmt(d.collectedAt)} 에 받아 온 값입니다.
           <br />최종 일정은 시행처에서 확인하세요.
         </p>
       )}

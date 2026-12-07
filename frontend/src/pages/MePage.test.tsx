@@ -92,3 +92,25 @@ describe('MePage — 알림 수신 상태', () => {
     expect(screen.getByText(/지금은 발송하지 않습니다/)).toBeInTheDocument();
   });
 });
+
+/**
+ * 매니저는 탈퇴할 수 없다(2026-12-07 사용자 결정). 브라우저로 직접 눌러 보니 운영자 계정도
+ * "회원 탈퇴"가 그대로 됐다 — 실수 한 번에 운영 화면에 들어갈 계정이 사라진다.
+ * 서버가 거절하지만, 눌러 봐야 안 되는 버튼을 보여 주는 것부터가 잘못이다.
+ */
+describe('MePage — 계정 삭제', () => {
+  it('일반 회원에게는 탈퇴 버튼이 있다', () => {
+    mockMe({ role: 'USER' });
+    render(<MemoryRouter><MePage /></MemoryRouter>);
+
+    expect(screen.getByRole('button', { name: '회원 탈퇴' })).toBeInTheDocument();
+  });
+
+  it('매니저에게는 탈퇴 버튼을 보여 주지 않고, 왜 없는지 말해 준다', () => {
+    mockMe({ role: 'ADMIN', provider: 'LOCAL' as never });
+    render(<MemoryRouter><MePage /></MemoryRouter>);
+
+    expect(screen.queryByRole('button', { name: '회원 탈퇴' })).toBeNull();
+    expect(screen.getByText(/매니저 계정은 탈퇴할 수 없습니다/)).toBeInTheDocument();
+  });
+});

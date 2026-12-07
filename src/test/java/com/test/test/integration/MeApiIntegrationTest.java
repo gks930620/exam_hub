@@ -521,4 +521,25 @@ class MeApiIntegrationTest extends ApiIntegrationTestSupport {
                 "관심 수가 안 줄었다");
         assertNotNull(memberRepository.findById(m.getId()).orElseThrow());
     }
+
+    /**
+     * <b>매니저는 탈퇴할 수 없다</b>(2026-12-07 사용자 결정). 브라우저로 직접 눌러 보니 운영자 계정도
+     * "회원 탈퇴"가 그대로 됐다 — 실수로 한 번 누르면 운영 화면에 들어갈 계정이 사라지고,
+     * 운영에서는 DB 에 손으로 다시 넣어야 돌아온다. 화면에서 버튼을 숨기는 것만으로는 부족하다:
+     * 주소는 누구나 칠 수 있으니 서버가 거절해야 한다.
+     */
+    @Test
+    @DisplayName("매니저 계정은 탈퇴가 거절되고 계정이 그대로 남는다")
+    void manager_cannot_withdraw() throws Exception {
+        Member admin = newAdmin();
+
+        mockMvc.perform(delete("/api/me").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isBadRequest());
+
+        Member after = memberRepository.findById(admin.getId()).orElseThrow();
+        assertTrue(after.isAdmin(), "거절했는데 권한이 바뀌었다");
+        // 거절된 뒤에도 같은 토큰으로 계속 쓸 수 있어야 한다 — 탈퇴 처리가 반쯤 되면 안 된다
+        mockMvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk());
+    }
 }

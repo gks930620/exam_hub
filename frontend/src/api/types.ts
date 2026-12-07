@@ -35,6 +35,11 @@ export interface CertItem {
   lastExamDate: string | null;
   /** 다음 일정이 시행처에서 확인된 날짜인가. false 면 우리가 추정한 값이라 화면이 '추정' 을 붙인다 */
   nextConfirmed?: boolean;
+  /**
+   * 이게 무슨 시험인가 한 줄(관련학과). 이름이 비슷한 시험을 잘못 고르지 않게 카드에 싣는다.
+   * 아직 받아 둔 시험에만 있다 — 없으면 null 이고, 그 자리는 비워 둔다(지어내지 않는다).
+   */
+  summary?: string | null;
 }
 
 export interface BrowseResponse {
@@ -91,7 +96,15 @@ export interface DetailResponse {
   name: string;
   category: string | null;
   agency: string;
+  /** 이 일정을 어디서 읽었나 — 수집 기록이다. 사람이 보러 갈 곳은 officialUrl 이다 */
   sourceUrl: string | null;
+  /** 시행처의 이 시험 페이지 — 사용자가 원본을 확인하는 곳. 없으면 null */
+  officialUrl: string | null;
+  /** 그게 어디인지(시행처 이름) */
+  officialSite: string | null;
+  /** 시험별 페이지가 아니라 목록·사이트로 보낼 때, 거기서 뭘 해야 하는지 */
+  officialHint: string | null;
+  summary: string | null;
   collectedAt: string | null;
   favorited: boolean;
   /** 상시·예약제 — 일정 표 대신 "원하는 날짜에 신청" 안내를 보여준다 */

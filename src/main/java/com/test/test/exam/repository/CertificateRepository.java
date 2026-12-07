@@ -68,14 +68,36 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
     /**
      * 전체 둘러보기 — 검색어·분류는 둘 다 선택. 일정 유무와 무관하게 마스터 전체를 대상으로 한다.
      * (검색어가 없으면 전체, 분류가 없으면 모든 분류)
+     *
+     * <p><b>분류는 여럿 걸 수 있다</b>(2026-11-27 — 화면이 드롭다운에서 복수 선택 칩으로 바뀌었다).
+     * 여럿이면 <b>합집합</b>이다: "어학 또는 금융".
+     *
+     * <p>⚠️ 왜 {@code categories} 가 비었는지를 <b>별도 플래그</b>로 받나 —
+     * JPQL 은 파라미터가 빈 컬렉션인지를 물을 수 없고(:x IS EMPTY 는 엔티티 컬렉션용),
+     * {@code IN ()} 는 SQL 문법 오류다. 그래서 {@code filterCategory} 가 {@code ''} 면
+     * 분류 조건 자체를 끈다. {@code :param IS NULL} 을 안 쓰는 이유는 위 {@code :q} 와 같다 —
+     * Hibernate 가 타입을 못 잡아 조건 전체가 어긋난 적이 있다. 호출부는
+     * {@code categories} 에 <b>절대 빈 리스트를 주지 않는다</b>(조건이 없을 때도 {@code [""]}).
      */
     @Query("""
             SELECT c FROM Certificate c
              WHERE (:q = '' OR REPLACE(LOWER(c.name), ' ', '') LIKE REPLACE(LOWER(CONCAT('%', :q, '%')), ' ', '') ESCAPE '\\')
-               AND (:category = '' OR c.category = :category)
+               AND (:filterCategory = '' OR c.category IN :categories)
                AND c.lifecycle IN (com.test.test.exam.domain.CertificateLifecycle.ACTIVE, com.test.test.exam.domain.CertificateLifecycle.UNVERIFIED)
             """)
-    Page<Certificate> browse(@Param("q") String q, @Param("category") String category, Pageable pageable);
+    Page<Certificate> browse(@Param("q") String q,
+                             @Param("filterCategory") String filterCategory,
+                             @Param("categories") Collection<String> categories,
+                             Pageable pageable);
+
+    /**
+     * 분류 하나(또는 조건 없음)로 보는 짧은 길 — 매니저 현황·시드 테스트가 쓴다.
+     * 빈 문자열·null 이 "모든 분류"다.
+     */
+    default Page<Certificate> browse(String q, String category, Pageable pageable) {
+        boolean none = category == null || category.isBlank();
+        return browse(q, none ? "" : "Y", none ? List.of("") : List.of(category), pageable);
+    }
 
     /** 분류별 종목 수 — 필터 칩에 개수를 같이 보여주기 위한 것. */
     @Query("""
@@ -127,7 +149,7 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
     @Query("""
             SELECT c FROM Certificate c
              WHERE (:q = '' OR REPLACE(LOWER(c.name), ' ', '') LIKE REPLACE(LOWER(CONCAT('%', :q, '%')), ' ', '') ESCAPE '\\')
-               AND (:category = '' OR c.category = :category)
+               AND (:filterCategory = '' OR c.category IN :categories)
                AND c.rollingAdmission = false
                AND c.lifecycle IN (com.test.test.exam.domain.CertificateLifecycle.ACTIVE, com.test.test.exam.domain.CertificateLifecycle.UNVERIFIED)
                AND EXISTS (SELECT 1 FROM ExamSchedule s
@@ -139,7 +161,9 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
                           AND s2.status = com.test.test.exam.domain.ScheduleStatus.ACTIVE
                           AND s2.regStartAt <= :now AND s2.regEndAt >= :now) ASC, c.name ASC
             """)
-    Page<Certificate> browseOpen(@Param("q") String q, @Param("category") String category,
+    Page<Certificate> browseOpen(@Param("q") String q,
+                                 @Param("filterCategory") String filterCategory,
+                                 @Param("categories") Collection<String> categories,
                                  @Param("now") LocalDateTime now, Pageable pageable);
 
     /**
@@ -154,7 +178,7 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
     @Query("""
             SELECT c FROM Certificate c
              WHERE (:q = '' OR REPLACE(LOWER(c.name), ' ', '') LIKE REPLACE(LOWER(CONCAT('%', :q, '%')), ' ', '') ESCAPE '\\')
-               AND (:category = '' OR c.category = :category)
+               AND (:filterCategory = '' OR c.category IN :categories)
                AND c.rollingAdmission = false
                AND c.lifecycle IN (com.test.test.exam.domain.CertificateLifecycle.ACTIVE, com.test.test.exam.domain.CertificateLifecycle.UNVERIFIED)
                AND EXISTS (SELECT 1 FROM ExamSchedule s
@@ -170,7 +194,9 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
                           AND s2.status = com.test.test.exam.domain.ScheduleStatus.ACTIVE
                           AND s2.regStartAt > :from AND s2.regStartAt <= :to) ASC, c.name ASC
             """)
-    Page<Certificate> browseSoon(@Param("q") String q, @Param("category") String category,
+    Page<Certificate> browseSoon(@Param("q") String q,
+                                 @Param("filterCategory") String filterCategory,
+                                 @Param("categories") Collection<String> categories,
                                  @Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
                                  Pageable pageable);
 }

@@ -2,23 +2,36 @@ import { api, downloadFile } from './client';
 import type {
   DetailResponse, FavoriteListResponse,
   NotifySettings, CalendarResponse, BrowseResponse, CategoryResponse,
-  MeResponse, BoardItem, PostListResponse, PostDetail, CommentItem, AdminScheduleRow,
+  MeResponse, CertItem, BoardItem, PostListResponse, PostDetail, CommentItem, AdminScheduleRow,
   ManagerLoginResponse, DataMapResponse, OverviewResponse, LifecycleResponse, StatsResponse,
   CollectHealthResponse, NotificationHealthResponse, TestNotificationResult, NotificationHistoryItem,
 } from './types';
 
 export const examApi = {
-  /** 전체 둘러보기 — 검색어 없이도, 일정 없는 시험도 포함해 페이지 단위로 가져온다(서버 상한 100). */
-  browse: (params: { query?: string; category?: string; state?: string; page?: number; size?: number }) => {
+  /**
+   * 전체 둘러보기 — 검색어 없이도, 일정 없는 시험도 포함해 페이지 단위로 가져온다(서버 상한 100).
+   *
+   * <p>분류는 <b>여럿</b>을 보낼 수 있다(합집합 — "어학 또는 금융"). `category` 를 반복해서 붙인다:
+   * 쉼표로 이으면 분류 이름에 쉼표가 섞이는 날 조용히 깨지는데, 반복 파라미터는 그런 구분자가 없다.
+   */
+  browse: (params: { query?: string; categories?: string[]; state?: string; page?: number; size?: number }) => {
     const q = new URLSearchParams();
     if (params.query) q.set('query', params.query);
-    if (params.category) q.set('category', params.category);
+    for (const c of params.categories ?? []) {
+      if (c) q.append('category', c);
+    }
     // OPEN(지금 접수 중) · SOON(곧 접수). 서버가 그 상태만 걸러 주고 급한 것부터 정렬한다.
     if (params.state) q.set('state', params.state);
     q.set('page', String(params.page ?? 0));
     q.set('size', String(params.size ?? 24));
     return api.get<BrowseResponse>(`/api/certificates/browse?${q.toString()}`);
   },
+
+  /**
+   * 다가오는 시험 — 접수 중·접수 예정·시험 예정인 것만 가까운 순으로. 홈이 검색창보다 먼저 보여 준다.
+   * 목록(browse)의 기본 순서가 인기순·가나다순이라, 급한 것을 보여 주는 일은 이쪽이 맡는다.
+   */
+  upcoming: (size = 6) => api.get<{ items: CertItem[] }>(`/api/certificates/upcoming?size=${size}`),
 
   categories: () => api.get<CategoryResponse>('/api/certificates/categories'),
 

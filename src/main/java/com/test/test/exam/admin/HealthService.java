@@ -56,12 +56,25 @@ public class HealthService {
                 .findByStartedAtAfterOrderByStartedAtDesc(now.minusDays(COLLECT_LOOKBACK_DAYS))
                 .stream().collect(Collectors.groupingBy(CrawlLog::getSource));
 
+        List<ScheduleSource> judged = sources.stream().filter(ScheduleSource::usesNetwork).toList();
+
         // 아무 소스도 안 돌았으면 "배치가 아직 안 돈 것"이고 매니저가 할 일이 없다.
         // 하나라도 돌았는데 빠진 소스가 있으면 그건 의심할 일이다 — 그 구분을 넘겨 준다.
-        boolean anyRunRecorded = !bySource.isEmpty();
+        //
+        // ⚠️ <b>세는 모집단이 판정하는 모집단과 같아야 한다</b>(2026-11-22 실측). 전에는 기록 표에
+        // 행이 하나라도 있으면 "다른 소스는 돌았다"고 봤는데, 그 안에는 판정에서 빠지는 것들이 섞여 있었다:
+        //   ① <b>부분 수집</b>(매니저의 종목 재수집 · 매일 17:00 임박 재확인) — {@code CollectHealth.of} 가
+        //      일부러 버리는 기록이다. 그 소스가 맡는 종목이 대상에 없으면 0건이 정상이라서다.
+        //   ② <b>네트워크를 안 쓰는 소스</b>(MOCK 데모) — 애초에 이 목록에 오르지 않는다.
+        // 그래서 부분 수집을 한 번 돌리거나 로컬에서 데모를 적재하면 <b>소스 전부가</b>
+        // "다른 소스는 돌았는데 이 소스만 기록이 없습니다" 가 됐다. 방금 성공한 소스까지 그랬고,
+        // 매니저는 사이트 22곳을 헛되이 열어 보게 된다. 거짓 경보는 진짜 경보를 무시하게 만든다.
+        boolean anyRunRecorded = judged.stream()
+                .map(s -> bySource.getOrDefault(s.sourceId(), List.of()))
+                .flatMap(List::stream)
+                .anyMatch(l -> !l.isPartial());
 
-        return sources.stream()
-                .filter(ScheduleSource::usesNetwork)
+        return judged.stream()
                 .map(s -> CollectHealth.of(s.sourceId(), bySource.get(s.sourceId()), now, s.siteUrl(), anyRunRecorded))
                 .sorted(Comparator.comparing((CollectHealth h) -> !h.isNeedsAttention())
                         .thenComparing(CollectHealth::getSource))

@@ -48,9 +48,29 @@ describe('App 골격', () => {
     vi.restoreAllMocks();
     mockLoggedOut();
     vi.spyOn(examApi, 'categories').mockResolvedValue({ items: [] });
+    vi.spyOn(examApi, 'upcoming').mockResolvedValue({ items: [] });
     vi.spyOn(examApi, 'browse').mockResolvedValue({
       items: [], page: 0, size: 24, totalElements: 0, totalPages: 0,
     });
+  });
+
+  /**
+   * 헤더의 로그인 버튼이 <b>로그인 화면에서만</b> 이상하게 보였다(2026-11-27 사용자 지적).
+   * NavLink 라서 /login 에 있으면 aria-current="page" 가 붙고, 킷의 메뉴 탭 규칙
+   * (.k-topnav a[aria-current="page"] — 글자색을 본문색으로, 밑줄 추가)이 버튼을 덮었다.
+   * 버튼은 메뉴 탭이 아니다 — "지금 여기"라는 표시를 달지 않는다.
+   */
+  it('헤더 로그인 버튼은 로그인 화면에서도 다른 화면과 같은 모양이다', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ providers: ['kakao', 'google'] });
+    renderAt('/login');
+
+    const btn = await waitFor(() => {
+      const el = document.querySelector('.k-topnav a.k-btn[href="/login"]');
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    expect(btn.getAttribute('aria-current')).toBeNull();
+    expect(btn.classList.contains('active')).toBe(false);
   });
 
   /** 비로그인으로 들어와도 바로 시험을 찾을 수 있어야 한다 — 로그인 화면으로 튕기면 안 된다. */

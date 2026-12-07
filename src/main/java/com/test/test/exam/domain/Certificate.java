@@ -91,6 +91,17 @@ public class Certificate {
     @Column(name = "lifecycle_note", length = 300)
     private String lifecycleNote;
 
+    /**
+     * <b>이게 무슨 시험인가</b> 한 줄 — 우리가 적어 둔 소개(2026-11-27).
+     *
+     * <p>큐넷 시험은 큐넷이 준 "관련학과"를 쓰지만({@code CertificateDetail.relatedMajor}),
+     * 큐넷이 아닌 218종은 받아 올 곳이 없어서 여기에 직접 적는다. 이름이 비슷한 시험에
+     * 잘못 접수하지 않게 하려는 것이라 <b>무엇을 평가하는 시험인지</b>만 쓴다 —
+     * 응시료·합격률처럼 해마다 바뀌는 사실은 쓰지 않는다(틀리면 사람이 속는다).
+     */
+    @Column(name = "summary", length = 200)
+    private String summary;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

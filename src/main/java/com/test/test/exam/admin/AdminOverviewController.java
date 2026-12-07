@@ -220,7 +220,13 @@ public class AdminOverviewController {
         boolean hasSourceConflict = schedules.stream()
                 .filter(s -> s.getSourceConflict() != null && s.hasAnyDate())
                 .anyMatch(s -> !s.latestKnownDate().isBefore(today));
+        // ⚠️ 추정(APPROX) 보류는 여기서 뺀다(2026-11-27). 추정 날짜는 사용자에게 안 보이게 전부
+        //    보류로 내렸는데, 그건 "30일 넘게 움직여서 붙잡아 둔 일정"이 아니라 <b>일정이 없는 것</b>이다.
+        //    같이 세면 채움률은 "수기로 넣을 시험 50"이라 하고 할 일은 "첫 일정 입력 42"라고 해서
+        //    위아래 숫자가 갈린다(실측 — 8종). 그 시험들은 아래에서 '첫 일정 입력'으로 떨어지고,
+        //    매니저가 입력 화면을 열면 추정 회차가 참고용으로 같이 보인다.
         boolean hasPendingReview = schedules.stream().anyMatch(s -> s.getStatus() == ScheduleStatus.PENDING_REVIEW
+                && s.getProvenance() != ScheduleProvenance.APPROX
                 && s.hasAnyDate() && !s.latestKnownDate().isBefore(today));
         // 날짜가 하나도 없는 회차(연도·회차만 넣고 잊은 것)는 일정으로 치지 않는다 — 사용자에게 아무것도 못 알려 준다.
         // 보류 회차도 사용자에게 안 보이므로 신선도에는 안 넣는다.

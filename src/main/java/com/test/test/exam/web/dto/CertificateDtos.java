@@ -59,6 +59,16 @@ public final class CertificateDtos {
          * 상세 표에만 표시하던 때는 카드만 보는 사람에게 닿지 않았다(2026-09-21).
          */
         private boolean nextConfirmed;
+        /**
+         * <b>이게 무슨 시험인가</b> 한 줄. 이름이 비슷한 시험을 잘못 고르는 것을 막는 자리다 —
+         * 분류·시행처·등급이 모두 같아 카드로는 구별이 안 되는 쌍이 실제로 9개 있다
+         * (차량기술사/철도차량기술사, 위생사/치과위생사 …, 2026-11-27 실측).
+         *
+         * <p><b>지어내지 않는다.</b> 큐넷에서 받아 둔 관련학과를 그대로 쓰고, 안 받은 시험은
+         * {@code null} 이다. 시험을 잘못 알려 주는 것은 안 알려 주는 것보다 나쁘다 —
+         * 그 때문에 엉뚱한 시험에 접수하면 다음 회차까지 반년을 기다린다.
+         */
+        private String summary;
 
         public static Item of(Certificate c, boolean favorited) {
             return of(c, favorited, true);
@@ -70,6 +80,12 @@ public final class CertificateDtos {
 
         public static Item of(Certificate c, boolean favorited, boolean hasSchedule,
                               String scheduleState, NextEvent next, String lastExamDate) {
+            return of(c, favorited, hasSchedule, scheduleState, next, lastExamDate, null);
+        }
+
+        public static Item of(Certificate c, boolean favorited, boolean hasSchedule,
+                              String scheduleState, NextEvent next, String lastExamDate,
+                              String summary) {
             boolean upcoming = next != null && next.isPresent();
             return new Item(
                     c.getId(), c.getName(), c.getSlug(),
@@ -82,7 +98,8 @@ public final class CertificateDtos {
                     upcoming ? (int) next.dday() : null,
                     upcoming ? next.badge().name() : null,
                     lastExamDate,
-                    !upcoming || next.confirmed());
+                    !upcoming || next.confirmed(),
+                    summary);
         }
     }
 
@@ -145,7 +162,23 @@ public final class CertificateDtos {
         private String name;
         private String category;
         private String agency;
+        /**
+         * 이 일정을 어느 주소에서 읽었나 — <b>수집 기록</b>이다. 사람이 보러 갈 곳이 아니다.
+         * 큐넷 API 로 받은 일정은 이 값이 사이트 뿌리라 눌러도 쓸모가 없다.
+         * 사람이 갈 곳은 아래 {@code officialUrl} 이다.
+         */
         private String sourceUrl;
+        /**
+         * <b>시행처의 이 시험 페이지.</b> 사용자가 원본을 확인하는 곳 — {@code OfficialSourceResolver} 가 정한다.
+         * 붙일 것이 없으면 null.
+         */
+        private String officialUrl;
+        /** 그게 어디인지(시행처 이름). 링크 글자로 주소를 노출하면 누를지 판단이 안 된다 */
+        private String officialSite;
+        /** 시험별 페이지가 아니라 사이트로 보낼 때, 그 안에서 어디를 봐야 하는지. 아니면 null */
+        private String officialHint;
+        /** <b>이게 무슨 시험인가</b> 한 줄 — 카드의 {@code Item.summary} 와 같은 값이다 */
+        private String summary;
         private String collectedAt;
         private boolean favorited;
         /** 상시·예약제 — 일정 표 대신 "원하는 날짜에 신청" 안내를 보여준다 */
